@@ -10,6 +10,7 @@ policy:
     - rest.arbeitsagentur.de
   allowed_paths:
     - /jobboerse/jobsuche-service/pc/v6/jobs
+    - /jobboerse/jobsuche-service/pc/v4/jobdetails
 
 validation:
   schema_file: schemas/job-portal-response.schema.json

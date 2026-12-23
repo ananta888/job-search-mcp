@@ -89,6 +89,8 @@ class FeedSucheTest(unittest.TestCase):
         anfragen: list[httpx.Request] = []
 
         def handler(request: httpx.Request) -> httpx.Response:
+            if "/jobdetails/" in request.url.path:
+                return httpx.Response(404)
             anfragen.append(request)
             self.assertEqual(request.headers["X-API-Key"], "jobboerse-jobsuche")
             self.assertEqual(request.url.params["was"], "ki")
@@ -161,6 +163,44 @@ class FeedSucheTest(unittest.TestCase):
         self.assertIn("KI-Manager/in", angebote[0]["skills"])
         self.assertNotIn("Stuttgart", angebote[0]["ort"])
         self.assertEqual(len(anfragen), 1)
+
+    def test_arbeitsagentur_laedt_volltext_und_baut_klartext_link(self):
+        volltext = "### Deine Aufgaben\n\n" + "x" * 5000
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            self.assertEqual(request.headers["X-API-Key"], "jobboerse-jobsuche")
+            if request.url.path.endswith("/jobdetails/MTAwMDEtMS1T"):
+                return httpx.Response(
+                    200, json={"stellenangebotsBeschreibung": volltext}
+                )
+            if "/jobdetails/" in request.url.path:
+                raise httpx.ReadTimeout("synthetisch", request=request)
+            return httpx.Response(
+                200,
+                json={
+                    "ergebnisliste": [
+                        {
+                            "stellenangebotsTitel": titel,
+                            "firma": "Beispiel GmbH",
+                            "referenznummer": nummer,
+                            "hauptberuf": "KI-Manager/in",
+                            "vertragsdauer": "UNBEFRISTET",
+                        }
+                        for titel, nummer in (("A", "10001-1-S"), ("B", "10001-2-S"))
+                    ],
+                    "maxErgebnisse": 2,
+                },
+            )
+
+        with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+            angebote = suche_feed(_portal("arbeitsagentur"), "ki", None, client)
+
+        self.assertEqual(
+            angebote[0]["link"],
+            "https://www.arbeitsagentur.de/jobsuche/jobdetail/10001-1-S",
+        )
+        self.assertEqual(angebote[0]["beschreibung"], volltext)
+        self.assertEqual(angebote[1]["beschreibung"], "KI-Manager/in UNBEFRISTET")
 
     def test_bw_karriere_liest_alle_seiten_und_filtert_lokal(self):
         def handler(request: httpx.Request) -> httpx.Response:

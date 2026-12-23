@@ -10,6 +10,7 @@ import base64
 import json
 import re
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from html.parser import HTMLParser
 from typing import Any
 from urllib.parse import urljoin
@@ -22,6 +23,8 @@ from job_search_mcp.infrastructure.policy import assert_replay_allowed
 from job_search_mcp.infrastructure.portal_config import PortalFeed, PortalProfil
 
 MAX_BESCHREIBUNG_ZEICHEN = 2000
+MAX_VOLLTEXT_ZEICHEN = 12000
+MAX_PARALLELE_DETAILS = 4
 MAX_SEITEN = 20
 
 
@@ -77,10 +80,10 @@ class _JobriverKarte(HTMLParser):
         return " ".join(" ".join(self._text[klasse]).split())
 
 
-def _html_zu_text(wert: object) -> str:
+def _html_zu_text(wert: object, grenze: int = MAX_BESCHREIBUNG_ZEICHEN) -> str:
     parser = _HtmlText()
     parser.feed(str(wert or ""))
-    return " ".join(parser.teile)[:MAX_BESCHREIBUNG_ZEICHEN]
+    return " ".join(parser.teile)[:grenze]
 
 
 def _liste(wert: object) -> list[str]:
@@ -242,8 +245,7 @@ def _ba_link(roh: dict[str, Any]) -> str:
     referenznummer = str(roh.get("referenznummer") or "").strip()
     if not referenznummer:
         return ""
-    kodiert = base64.urlsafe_b64encode(referenznummer.encode()).decode().rstrip("=")
-    return f"https://www.arbeitsagentur.de/jobsuche/jobdetail/{kodiert}"
+    return f"https://www.arbeitsagentur.de/jobsuche/jobdetail/{referenznummer}"
 
 
 def _arbeitsagentur(
@@ -795,6 +797,58 @@ def _feed_anfragen(
     return payloads
 
 
+def _ba_volltext(
+    client: httpx.Client, portal: PortalProfil, referenznummer: str
+) -> str:
+    """Liest die Beschreibung einer Stelle; leer, wenn sie nicht abrufbar ist."""
+    feed = portal.feed
+    if feed is None:
+        raise ValueError(f"Portal hat keinen Feed: {portal.portal_id}")
+    kodiert = base64.urlsafe_b64encode(referenznummer.encode()).decode()
+    url = f"{urljoin(feed.endpoint, '../v4/jobdetails')}/{kodiert}"
+    headers = {"accept": "application/json", **feed.headers}
+    assert_replay_allowed(
+        ReplayRequest(method="GET", url=url, headers=headers, json_body={}),
+        portal.policy,
+    )
+    try:
+        response = client.get(url, headers=headers, timeout=4)
+        response.raise_for_status()
+        payload = response.json()
+    except (httpx.HTTPError, ValueError):
+        return ""
+    if not isinstance(payload, dict):
+        return ""
+    return _html_zu_text(
+        payload.get("stellenangebotsBeschreibung"), MAX_VOLLTEXT_ZEICHEN
+    )
+
+
+def _ergaenze_ba_volltexte(
+    client: httpx.Client,
+    portal: PortalProfil,
+    payloads: list[object],
+    angebote: list[dict[str, Any]],
+) -> None:
+    """Ersetzt die Stichworte der Trefferliste durch die volle Beschreibung."""
+    nummern = {
+        _ba_link(roh): str(roh.get("referenznummer") or "").strip()
+        for payload in payloads
+        if isinstance(payload, dict)
+        for roh in payload.get("ergebnisliste", [])
+        if isinstance(roh, dict)
+    }
+    ziele = [angebot for angebot in angebote if nummern.get(angebot["link"])]
+    with ThreadPoolExecutor(max_workers=MAX_PARALLELE_DETAILS) as pool:
+        texte = pool.map(
+            lambda angebot: _ba_volltext(client, portal, nummern[angebot["link"]]),
+            ziele,
+        )
+        for angebot, text in zip(ziele, texte, strict=True):
+            if text:
+                angebot["beschreibung"] = text
+
+
 def suche_feed(
     portal: PortalProfil,
     query: str,
@@ -805,12 +859,11 @@ def suche_feed(
     feed = portal.feed
     if feed is None:
         raise ValueError(f"Portal hat keinen Feed: {portal.portal_id}")
-    adapter = _ADAPTER[feed.adapter]
     if client is None:
         with httpx.Client(timeout=15, follow_redirects=True) as eigener_client:
-            payloads = _feed_anfragen(eigener_client, portal, query, ort)
-    else:
-        payloads = _feed_anfragen(client, portal, query, ort)
+            return suche_feed(portal, query, ort, eigener_client)
+    adapter = _ADAPTER[feed.adapter]
+    payloads = _feed_anfragen(client, portal, query, ort)
     angebote: list[dict[str, Any]] = []
     for payload in payloads:
         for angebot in adapter(portal, payload, query, ort):
@@ -818,4 +871,7 @@ def suche_feed(
                 angebote.append(angebot)
         if len(angebote) >= feed.max_treffer:
             break
-    return angebote[: feed.max_treffer]
+    angebote = angebote[: feed.max_treffer]
+    if feed.adapter == "arbeitsagentur":
+        _ergaenze_ba_volltexte(client, portal, payloads, angebote)
+    return angebote

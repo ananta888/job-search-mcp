@@ -55,7 +55,8 @@ der optionale browser-use-Fallback bekommt keine Portalpasswörter.
   Bundesagentur für Arbeit (`rest.arbeitsagentur.de`). Die Suche läuft über
   den Fulltext-Parameter `was` (mit optionaler Orts- und Umkreisangabe);
   eine Liste enthält keine Volltext-Beschreibung, der lokale Filter prüft
-  daher nur den Ort. Die Referenz `X-API-Key` ist die von der
+  daher nur den Ort. Den Volltext lädt der Adapter danach je Treffer über
+  `pc/v4/jobdetails`; schlägt das fehl, bleiben die Stichworte. Die Referenz `X-API-Key` ist die von der
   Open-Data-Dokumentation veröffentlichte Demo-Authentifizierung.
 - `bw-karriere.yaml` liest die JSON-API des öffentlichen Karriereportals des
   Landes Baden-Württemberg (`karriere.baden-wuerttemberg.de/api/job-search`).
