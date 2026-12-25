@@ -202,6 +202,40 @@ class FeedSucheTest(unittest.TestCase):
         self.assertEqual(angebote[0]["beschreibung"], volltext)
         self.assertEqual(angebote[1]["beschreibung"], "KI-Manager/in UNBEFRISTET")
 
+    def test_arbeitsagentur_behaelt_umkreistreffer_und_nutzt_eigenen_umkreis(self):
+        anfragen: list[httpx.Request] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            anfragen.append(request)
+            return httpx.Response(
+                200,
+                json={
+                    "ergebnisliste": [
+                        {
+                            "stellenangebotsTitel": "IT-Projektleiter (m/w/d)",
+                            "firma": "Beispiel GmbH",
+                            "referenznummer": "12288-1-S",
+                            "hauptberuf": "IT-Projektleiter/in",
+                            "stellenlokationen": [
+                                {"adresse": {"plz": "85716", "ort": "Unterschleißheim"}}
+                            ],
+                        }
+                    ],
+                    "page": 1,
+                    "size": 20,
+                    "maxErgebnisse": 1,
+                },
+            )
+
+        with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+            angebote = suche_feed(
+                _portal("arbeitsagentur"), "IT", "München", client, umkreis_km=25
+            )
+
+        self.assertEqual([angebot["ort"] for angebot in angebote], ["85716, Unterschleißheim"])
+        self.assertEqual(anfragen[0].url.params["wo"], "München")
+        self.assertEqual(anfragen[0].url.params["umkreis"], "25")
+
     def test_bw_karriere_liest_alle_seiten_und_filtert_lokal(self):
         def handler(request: httpx.Request) -> httpx.Response:
             seite = int(request.url.params.get("page", "1"))

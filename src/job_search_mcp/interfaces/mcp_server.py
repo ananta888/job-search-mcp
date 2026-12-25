@@ -357,6 +357,7 @@ def portal_suche(
     ort: str | None = None,
     profil_pfad: str = "job-profile.json",
     engine: str = "auto",
+    umkreis_km: int | None = None,
 ) -> dict[str, object]:
     """Sucht in einem Portal und liefert Treffer als Angebote.
 
@@ -378,7 +379,7 @@ def portal_suche(
     if portal.feed is not None:
         if engine != "auto":
             raise ValueError("Feed-Portale unterstuetzen nur engine='auto'.")
-        roh = suche_feed(portal, suchtext, ort)
+        roh = suche_feed(portal, suchtext, ort, umkreis_km=umkreis_km)
         sitzungsmodus = "oeffentlicher_feed"
     elif engine == "browser-use":
         manager = _manager()
@@ -608,6 +609,7 @@ def mehrportal_suche(
     query: str | None = None,
     ort: str | None = None,
     profil_pfad: str = "job-profile.json",
+    umkreis_km: int | None = None,
 ) -> dict[str, object]:
     """Durchsucht mehrere aktive Quellen; einzelne Ausfaelle werden isoliert."""
     profil = lade_profil_modell(_profil_pfad(profil_pfad))
@@ -634,6 +636,7 @@ def mehrportal_suche(
                 query=suchtext,
                 ort=ort,
                 profil_pfad=profil_pfad,
+                umkreis_km=umkreis_km,
             )
             treffer = ergebnis.get("angebote", [])
             if not isinstance(treffer, list):
@@ -834,14 +837,19 @@ async def _mehrportal_suche_tool(
     query: str | None = None,
     ort: str | None = None,
     profil_pfad: str = "job-profile.json",
+    umkreis_km: int | None = None,
 ) -> dict[str, object]:
-    """Durchsucht aktive Browser- und Feed-Quellen in einem Worker-Thread."""
+    """Durchsucht aktive Browser- und Feed-Quellen in einem Worker-Thread.
+
+    ``umkreis_km`` gilt für Quellen mit serverseitiger Umkreissuche (Arbeitsagentur).
+    """
     return await asyncio.to_thread(
         mehrportal_suche,
         portal_ids,
         query,
         ort,
         profil_pfad,
+        umkreis_km,
     )
 
 

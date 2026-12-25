@@ -297,7 +297,10 @@ def _arbeitsagentur(
             skills=sorted(skills, key=str.casefold),
             beschreibung=" ".join(teil for teil in beschreibungs_teile if teil),
         )
-        if angebot["id"] and angebot["titel"] and _ort_passt(angebot, ort):
+        # Kein lokaler Ortsabgleich: Die Arbeitsagentur filtert serverseitig per
+        # "wo" + "umkreis". Ein wörtlicher Vergleich würde Umkreis-Treffer wie
+        # Unterschleißheim bei einer Suche um München wieder verwerfen.
+        if angebot["id"] and angebot["titel"]:
             angebote.append(angebot)
     return angebote
 
@@ -600,6 +603,7 @@ def _feed_params(
     query: str,
     ort: str | None,
     seite: int,
+    umkreis_km: int | None = None,
 ) -> dict[str, str | int]:
     if adapter == "remotive":
         return {"search": query, "limit": feed.max_treffer}
@@ -608,7 +612,9 @@ def _feed_params(
         params: dict[str, str | int] = {"was": query, "size": size, "page": seite}
         if ort:
             params["wo"] = ort
-            params["umkreis"] = 50
+            params["umkreis"] = (
+                umkreis_km if isinstance(umkreis_km, int) and 0 <= umkreis_km <= 200 else 50
+            )
         return params
     if adapter == "bw_karriere":
         return {"page": seite}
@@ -777,6 +783,7 @@ def _feed_anfragen(
     portal: PortalProfil,
     query: str,
     ort: str | None,
+    umkreis_km: int | None = None,
 ) -> list[object]:
     feed = portal.feed
     if feed is None:
@@ -786,10 +793,10 @@ def _feed_anfragen(
     payloads: list[object] = []
     if feed.adapter not in ("arbeitsagentur", "bw_karriere", "jobriver"):
         return [
-            _hole_feed(client, portal, _feed_params(feed.adapter, feed, query, ort, 1))
+            _hole_feed(client, portal, _feed_params(feed.adapter, feed, query, ort, 1, umkreis_km))
         ]
     for seite in range(1, MAX_SEITEN + 1):
-        params = _feed_params(feed.adapter, feed, query, ort, seite)
+        params = _feed_params(feed.adapter, feed, query, ort, seite, umkreis_km)
         payload = _hole_feed(client, portal, params, seite)
         payloads.append(payload)
         if _seite_fertig(feed.adapter, payload, params):
@@ -854,6 +861,7 @@ def suche_feed(
     query: str,
     ort: str | None = None,
     client: httpx.Client | None = None,
+    umkreis_km: int | None = None,
 ) -> list[dict[str, Any]]:
     """Fragt einen konfigurierten Feed ab und normalisiert seine Treffer."""
     feed = portal.feed
@@ -861,9 +869,9 @@ def suche_feed(
         raise ValueError(f"Portal hat keinen Feed: {portal.portal_id}")
     if client is None:
         with httpx.Client(timeout=15, follow_redirects=True) as eigener_client:
-            return suche_feed(portal, query, ort, eigener_client)
+            return suche_feed(portal, query, ort, eigener_client, umkreis_km)
     adapter = _ADAPTER[feed.adapter]
-    payloads = _feed_anfragen(client, portal, query, ort)
+    payloads = _feed_anfragen(client, portal, query, ort, umkreis_km)
     angebote: list[dict[str, Any]] = []
     for payload in payloads:
         for angebot in adapter(portal, payload, query, ort):
