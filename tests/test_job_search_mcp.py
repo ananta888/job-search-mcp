@@ -125,6 +125,12 @@ class PortalToolsTest(_UmgebungsTest):
         finally:
             tmp.cleanup()
 
+    def test_browser_status_ohne_erweiterung(self):
+        with mock.patch.dict("sys.modules", {"camoufox.multiversion": None}):
+            status = browser_status("stepstone")
+        self.assertFalse(status["engines"]["camoufox"])
+        self.assertFalse(status["portale"][0]["treiber_verfuegbar"])
+
     def test_browser_status_lehnt_unbekanntes_portal_ab(self):
         with self.assertRaises(ValueError):
             browser_status("unbekannt")
@@ -257,6 +263,19 @@ class PortalToolsTest(_UmgebungsTest):
             self.assertEqual(len(ergebnis["angebote"]), 1)
         finally:
             tmp.cleanup()
+
+    def test_standard_suche_bleibt_ohne_browser_bei_feeds(self):
+        _freigabe()
+        with mock.patch(
+            "job_search_mcp.interfaces.mcp_server.portal_suche",
+            return_value={"angebote": []},
+        ) as suche:
+            mehrportal_suche(query="IT")
+            ids = [call.args[0] for call in suche.call_args_list]
+            self.assertIn("arbeitnow", ids)
+            self.assertNotIn("stepstone", ids)
+            mehrportal_suche(portal_ids=["stepstone"], query="IT")
+            self.assertEqual(suche.call_args.args[0], "stepstone")
 
     def test_mehrportal_suche_isoliert_quellenfehler(self):
         _freigabe()

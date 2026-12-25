@@ -232,7 +232,9 @@ class FeedSucheTest(unittest.TestCase):
                 _portal("arbeitsagentur"), "IT", "München", client, umkreis_km=25
             )
 
-        self.assertEqual([angebot["ort"] for angebot in angebote], ["85716, Unterschleißheim"])
+        self.assertEqual(
+            [angebot["ort"] for angebot in angebote], ["85716, Unterschleißheim"]
+        )
         self.assertEqual(anfragen[0].url.params["wo"], "München")
         self.assertEqual(anfragen[0].url.params["umkreis"], "25")
 
@@ -534,7 +536,7 @@ class InteramtTest(unittest.TestCase):
             '<html><body><form action="./stellensuche?0-1.-'
             'tabOneContentContainer-oneContent-1-item-form" method="post">'
             '<input type="radio" name="beschaeftigungDauerContainer:'
-            'stellensucheFilterAttributes.beschaeftigungDauer:inputCell:'
+            "stellensucheFilterAttributes.beschaeftigungDauer:inputCell:"
             'radioGroup" value="radio29" checked="checked">'
             '<input type="radio" name="stellensucheFilterAttributes.teilzeit:'
             'inputCell:radioGroup" value="radio35" checked="checked">'
@@ -550,7 +552,7 @@ class InteramtTest(unittest.TestCase):
             return (
                 f'<tr class="ia-e-table__row"><td class="ia-e-table__col" '
                 f'data-field="StellenangebotId" data-label="ID"><span>{stelle}'
-                f'</span></td>'
+                f"</span></td>"
                 f'<td class="ia-e-table__col" data-field="Behoerde" '
                 f'data-label="Beh&ouml;rde/Abteilung">{behoerde}</td>'
                 f'<td class="ia-e-table__col" data-field="Stellenbezeichnung" '
@@ -566,7 +568,7 @@ class InteramtTest(unittest.TestCase):
             )
 
         return (
-            '<html><body><h1>Stellen&uuml;bersicht: <strong>42 Angebote</strong>'
+            "<html><body><h1>Stellen&uuml;bersicht: <strong>42 Angebote</strong>"
             " gefunden</h1><table>"
             '<tr class="ia-e-table__row"><th class="ia-e-table__headcol" '
             'data-field="StellenangebotId">ID</th></tr>'
@@ -583,7 +585,7 @@ class InteramtTest(unittest.TestCase):
                 "14163 Berlin",
             )
             + '<tr class="ia-e-table__row"><th class="ia-e-table__col">Anbieter'
-            "</th><td class=\"ia-e-table__col\">Cookie-Banner</td></tr>"
+            '</th><td class="ia-e-table__col">Cookie-Banner</td></tr>'
             + "</table></body></html>"
         )
 
@@ -596,17 +598,15 @@ class InteramtTest(unittest.TestCase):
                 self.assertEqual(request.url.path, "/koop/app/stellensuche")
                 return httpx.Response(200, text=self._form_seite())
             self.assertEqual(request.method, "POST")
-            self.assertIn(
-                "/koop/app/stellensuche?", str(request.url)
-            )
+            self.assertIn("/koop/app/stellensuche?", str(request.url))
             from urllib.parse import parse_qs
 
-            daten = parse_qs(
-                request.read().decode(), keep_blank_values=True
-            )
+            daten = parse_qs(request.read().decode(), keep_blank_values=True)
             self.assertEqual(
-                daten["stellensucheFilterAttributes.suchtextContainer:"
-                      "stellensucheFilterAttributes.suchText"],
+                daten[
+                    "stellensucheFilterAttributes.suchtextContainer:"
+                    "stellensucheFilterAttributes.suchText"
+                ],
                 ["ki"],
             )
             self.assertEqual(
@@ -614,24 +614,22 @@ class InteramtTest(unittest.TestCase):
                 ["Karlsruhe"],
             )
             self.assertEqual(
-                daten["stellensucheFilterAttributes.plzDistance:"
-                      "stellensucheFilterAttributes.maxEntfernung"],
+                daten[
+                    "stellensucheFilterAttributes.plzDistance:"
+                    "stellensucheFilterAttributes.maxEntfernung"
+                ],
                 ["50"],
             )
             self.assertIn(
                 "navFooter:navFooter_body:submitRow:actions:0:button",
                 daten,
             )
-            self.assertEqual(
-                request.headers["origin"], "https://www.interamt.de"
-            )
+            self.assertEqual(request.headers["origin"], "https://www.interamt.de")
             self.assertTrue(request.headers["referer"].startswith("https://"))
             return httpx.Response(200, text=self._treffer_seite())
 
         with httpx.Client(transport=httpx.MockTransport(handler)) as client:
-            angebote = suche_feed(
-                _portal("interamt"), "ki", "Karlsruhe", client
-            )
+            angebote = suche_feed(_portal("interamt"), "ki", "Karlsruhe", client)
 
         self.assertEqual(len(anfragen), 2)
         self.assertEqual(len(angebote), 2)

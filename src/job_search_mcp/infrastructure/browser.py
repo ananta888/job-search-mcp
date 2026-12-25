@@ -110,6 +110,21 @@ class PlaywrightChromiumEngine(BrowserEngine):
                 browser.close()
 
 
+def camoufox_bereit() -> bool:
+    """Prüft die aktive Installation ohne Browserstart oder Download."""
+    try:
+        from camoufox.multiversion import get_active_path
+        from camoufox.pkgman import launch_path
+
+        active = get_active_path()
+        if active is None:
+            return False
+        launch_path(active)
+        return True
+    except (ImportError, OSError, ValueError):
+        return False
+
+
 class CamoufoxEngine(BrowserEngine):
     """Camoufox: Anti-Detect-Firefox als Playwright-Drop-in."""
 
@@ -117,6 +132,10 @@ class CamoufoxEngine(BrowserEngine):
 
     @contextmanager
     def _oeffne(self, headless: bool) -> Iterator[Any]:
+        if not camoufox_bereit():
+            raise RuntimeError(
+                "StepStone fehlt. Mit scripts/setup_stepstone.py einrichten."
+            )
         from camoufox.sync_api import Camoufox
 
         with Camoufox(headless=headless) as browser:

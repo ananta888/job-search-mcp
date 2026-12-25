@@ -35,6 +35,7 @@ from job_search_mcp.application.reporting import schreibe_bericht
 from job_search_mcp.domain.matching import angebot_aus_dict
 from job_search_mcp.domain.matching import bewerte_angebote as bewerte_kern
 from job_search_mcp.domain.models import JobAngebot, JobProfil
+from job_search_mcp.infrastructure.browser import camoufox_bereit
 from job_search_mcp.infrastructure.browser_session import (
     BrowserSessionFehler,
     BrowserSessionManager,
@@ -281,7 +282,7 @@ def browser_status(portal_id: str | None = None) -> dict[str, object]:
         "state_dir": str(_state_dir()),
         "sichtbarer_browser": _sichtbarer_browser_status(),
         "engines": {
-            "camoufox": _engine_verfuegbar("camoufox"),
+            "camoufox": camoufox_bereit(),
             "playwright": _engine_verfuegbar("playwright"),
             "browser_use": _engine_verfuegbar("browser_use"),
         },
@@ -611,7 +612,7 @@ def mehrportal_suche(
     profil_pfad: str = "job-profile.json",
     umkreis_km: int | None = None,
 ) -> dict[str, object]:
-    """Durchsucht mehrere aktive Quellen; einzelne Ausfaelle werden isoliert."""
+    """Ohne portal_ids nur Feeds. Browserportale wie stepstone explizit angeben."""
     profil = lade_profil_modell(_profil_pfad(profil_pfad))
     suchtext = query.strip() if query is not None else ""
     if not suchtext:
@@ -622,9 +623,7 @@ def mehrportal_suche(
         portal_ids = [
             portal.portal_id
             for portal in lade_portale()
-            if portal.kind == "real"
-            and portal.enabled
-            and portal.suchart in {"browser", "feed"}
+            if portal.kind == "real" and portal.enabled and portal.suchart == "feed"
         ]
     fetched_at = datetime.now(UTC).isoformat()
     angebote: list[dict[str, object]] = []

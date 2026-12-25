@@ -526,9 +526,7 @@ def _freelancermap(
 def _interamt_zellen(row: str) -> dict[str, str]:
     """Liest die data-field-Zellen einer Interamt-Trefferzeile."""
     felder: dict[str, str] = {}
-    for m in re.finditer(
-        r'<td[^>]*data-field="([^"]+)"[^>]*>(.*?)</td>', row, re.S
-    ):
+    for m in re.finditer(r'<td[^>]*data-field="([^"]+)"[^>]*>(.*?)</td>', row, re.S):
         name, inhalt = m.group(1), m.group(2)
         if name in felder:
             continue
@@ -613,7 +611,9 @@ def _feed_params(
         if ort:
             params["wo"] = ort
             params["umkreis"] = (
-                umkreis_km if isinstance(umkreis_km, int) and 0 <= umkreis_km <= 200 else 50
+                umkreis_km
+                if isinstance(umkreis_km, int) and 0 <= umkreis_km <= 200
+                else 50
             )
         return params
     if adapter == "bw_karriere":
@@ -707,9 +707,7 @@ _INTERAMT_RADIO = re.compile(r'<input[^>]*type="radio"[^>]*>')
 _INTERAMT_BUTTONS = re.compile(r'<button[^>]*name="([^"]*submitRow[^"]*)"')
 
 
-def _interamt_form_daten(
-    html: str, query: str, ort: str | None
-) -> dict[str, str]:
+def _interamt_form_daten(html: str, query: str, ort: str | None) -> dict[str, str]:
     """Baut das Wicket-Formular aus den Radio-Standardwerten der Seite."""
     daten: dict[str, str] = {}
     for tag in _INTERAMT_RADIO.finditer(html):
@@ -793,7 +791,11 @@ def _feed_anfragen(
     payloads: list[object] = []
     if feed.adapter not in ("arbeitsagentur", "bw_karriere", "jobriver"):
         return [
-            _hole_feed(client, portal, _feed_params(feed.adapter, feed, query, ort, 1, umkreis_km))
+            _hole_feed(
+                client,
+                portal,
+                _feed_params(feed.adapter, feed, query, ort, 1, umkreis_km),
+            )
         ]
     for seite in range(1, MAX_SEITEN + 1):
         params = _feed_params(feed.adapter, feed, query, ort, seite, umkreis_km)

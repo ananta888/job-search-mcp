@@ -2,8 +2,6 @@
 
 from typing import Any
 
-from playwright.sync_api import expect, sync_playwright
-
 from job_search_mcp.domain.crawler_models import CapturedHttpRequest, DiscoveryResult
 from job_search_mcp.infrastructure.crawler_config import TeachingProfile
 
@@ -14,6 +12,8 @@ def discover_search(
     profile: TeachingProfile,
 ) -> DiscoveryResult:
     """Perform fill-click-read and return the request caused by that action."""
+    from playwright.sync_api import expect, sync_playwright
+
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(headless=True)
         context = browser.new_context()

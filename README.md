@@ -18,15 +18,30 @@ gesperrte Dienste zu scrapen.
 
 ## Installation
 
+Python 3.12 oder neuer verwenden.
+
 ```bash
 python3 -m venv .venv
-.venv/bin/python -m pip install -e ".[dev]"
-.venv/bin/python -m camoufox fetch
+.venv/bin/python -m pip install -e .
 ```
 
-Tests und Qualitätsprüfungen:
+Ohne Browser durchsucht `mehrportal_suche` standardmäßig nur Feeds. Für StepStone
+die Erweiterung mit demselben Python installieren und anschließend den Server neu
+starten. Der Test öffnet nur eine leere lokale Browserseite. Für eine öffentliche
+Suche `stepstone` ausdrücklich in `portal_ids` aufnehmen. Der Login ist optional.
+Unter Windows entspricht `.venv/Scripts/python.exe` dem Python im Beispiel.
 
 ```bash
+.venv/bin/python scripts/setup_stepstone.py
+```
+
+Für die getrennte Browser-Discovery das Extra `.[discovery]` und mit
+`.venv/bin/python -m playwright install chromium` Chromium installieren.
+
+Tests und Qualitätsprüfungen
+
+```bash
+.venv/bin/python -m pip install -e ".[dev]"
 .venv/bin/python -m unittest discover -s tests -t .
 .venv/bin/python -m ruff check .
 .venv/bin/python -m ruff format --check .
@@ -56,8 +71,10 @@ Das zentrale Werkzeug lautet:
 mehrportal_suche(query="backend", ort="nürnberg")
 ```
 
-Ohne `portal_ids` werden StepStone, Arbeitnow, Remotive und We Work Remotely
-abgefragt. Ein Fehler einer Quelle verwirft die übrigen Ergebnisse nicht.
+Ohne `portal_ids` werden die aktivierten Feeds abgefragt. Für eine kombinierte
+Suche nach der Browserinstallation beispielsweise
+`mehrportal_suche(query="backend", portal_ids=["arbeitnow", "stepstone"])` aufrufen.
+Ein Fehler einer Quelle verwirft die übrigen Ergebnisse nicht.
 
 ## Repository-Struktur
 

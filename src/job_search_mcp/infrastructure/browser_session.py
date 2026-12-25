@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote, urljoin
 
-from job_search_mcp.infrastructure.browser import engine_fuer
+from job_search_mcp.infrastructure.browser import camoufox_bereit, engine_fuer
 from job_search_mcp.infrastructure.credentials import (
     CredentialStore,
     PortalCredential,
@@ -173,7 +173,9 @@ class CamoufoxTreiber(_EngineTreiber):
     def verfuegbar(self) -> bool:
         if self._engine_factory is not engine_fuer:
             return True
-        if self._engine_name not in {"camoufox", "playwright"}:
+        if self._engine_name == "camoufox":
+            return camoufox_bereit()
+        if self._engine_name != "playwright":
             return False
         return importlib.util.find_spec(self._engine_name) is not None
 

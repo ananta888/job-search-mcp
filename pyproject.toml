@@ -17,14 +17,12 @@ classifiers = [
   "Programming Language :: Python :: 3.12",
 ]
 dependencies = [
-  "camoufox==0.5.4",
   "cryptography>=46,<51",
   "fastapi>=0.116,<1",
   "httpx>=0.28,<1",
   "jinja2>=3.1,<4",
   "jsonschema>=4.25,<5",
   "mcp>=1.26,<2",
-  "playwright==1.60.0",
   "pydantic>=2.12,<3",
   "python-multipart>=0.0.20,<1",
   "PyYAML>=6,<7",
@@ -33,6 +31,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+stepstone = ["camoufox==0.5.4", "playwright==1.60.0"]
+discovery = ["playwright==1.60.0"]
 agent = ["browser-use==0.13.7"]
 selenium = ["selenium>=4.35,<5"]
 dev = [
