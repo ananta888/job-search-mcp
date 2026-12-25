@@ -868,6 +868,8 @@ async def _analysiere_echtes_portal_tool(
 
 
 def main() -> None:
+    if sys.platform == "win32":
+        camoufox_bereit()
     mcp.run()
 
 

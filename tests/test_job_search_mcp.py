@@ -16,6 +16,7 @@ from job_search_mcp.interfaces.mcp_server import (
     browser_status,
     capabilities,
     liste_portale,
+    main,
     mcp,
     mehrportal_suche,
     portal_login,
@@ -57,6 +58,18 @@ class _UmgebungsTest(unittest.TestCase):
 
 
 class RegistrierungTest(unittest.TestCase):
+    def test_windows_initialisiert_camoufox_vor_blockierendem_stdio_lesen(self):
+        with (
+            mock.patch("sys.platform", "win32"),
+            mock.patch(
+                "job_search_mcp.interfaces.mcp_server.camoufox_bereit",
+                return_value=False,
+            ) as check,
+            mock.patch.object(mcp, "run", side_effect=check.assert_called_once) as run,
+        ):
+            main()
+        run.assert_called_once()
+
     def test_alle_tools_sind_registriert(self):
         tools = asyncio.run(mcp.list_tools())
         namen = {getattr(tool, "name", str(tool)) for tool in tools}
